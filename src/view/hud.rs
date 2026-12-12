@@ -3,7 +3,7 @@
 use game_toolkit::prelude::*;
 
 use crate::flight::{Flight, Outcome};
-use crate::view::{CYAN, Moment, ORANGE};
+use crate::view::{CYAN, LIME, Moment, ORANGE};
 use crate::world::GATE_SHUT_TIME;
 
 /// Panel backgrounds and frames.
@@ -28,6 +28,15 @@ pub fn draw(painter: &mut Painter<'_>, [width, height]: [f32; 2], flight: &Fligh
         centered(painter, [width / 2.0, height * 0.3], text, 56.0, color);
     }
 
+    let yardstick = comparison(flight);
+    centered(
+        painter,
+        [width / 2.0, height - 70.0],
+        &yardstick,
+        18.0,
+        LIME,
+    );
+
     let help = "Space: new course   Esc: quit";
     centered(
         painter,
@@ -36,6 +45,23 @@ pub fn draw(painter: &mut Painter<'_>, [width, height]: [f32; 2], flight: &Fligh
         18.0,
         Color::WHITE,
     );
+}
+
+/// How the hypothetical optimum does: from here on, or against the finished flight.
+fn comparison(flight: &Flight) -> String {
+    match (flight.outcome, &flight.optimum, flight.best_arrival) {
+        (Outcome::Flying, Some(optimum), _) => format!(
+            "Hypothetical optimum: arrives at {:.1} s, {:.0} % proven safe in wind",
+            optimum.arrival,
+            100.0 * optimum.proven_share()
+        ),
+        (Outcome::Flying, None, _) => "Hypothetical optimum: none found".into(),
+        (_, _, Some(best)) => format!(
+            "Flown in {:.1} s, hypothetical optimum {best:.1} s",
+            flight.time
+        ),
+        (_, _, None) => String::new(),
+    }
 }
 
 /// What to announce about a finished flight, and in which color.

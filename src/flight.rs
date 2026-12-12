@@ -11,7 +11,9 @@
 use evolutionary_planning::SplitMix64;
 
 use crate::mppi::{Config, Control, Mppi};
-use crate::world::{Drone, GATE_SHUT_TIME, GATE_Y, Vec2, World, distance};
+use crate::optimum::fastest_trajectory;
+use crate::tube::{self, Section};
+use crate::world::{ACCELERATION_LIMIT, Drone, GATE_SHUT_TIME, GATE_Y, Vec2, World, distance};
 
 /// The control period in seconds, which is also the integration step. 1,000 futures at 15 Hz
 /// are 15,000 simulated flights per second.
@@ -54,6 +56,41 @@ pub struct Future {
     cost: f64,
 }
 
+/// The hypothetical optimum from one moment of the flight on. It does not steer the drone.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Optimum {
+    /// The fastest trajectory through the gate, one state per control period.
+    pub trajectory: Vec<Drone>,
+    /// Where the drone could end up around it in the wind, one section per control period.
+    pub tube: Vec<Section>,
+    /// The flight time at which it passes the gate.
+    pub arrival: f64,
+}
+
+impl Optimum {
+    /// The optimum for `drone` at `time`, or `None` if the gate is out of reach.
+    fn find(world: &World, drone: Drone, time: f64) -> Option<Self> {
+        let trajectory = fastest_trajectory(world, drone, time)?;
+        let tube = tube::around(world, &trajectory, time);
+        let arrival = tube.iter().fold(time, |arrival, _| arrival + DT);
+
+        Some(Self {
+            trajectory,
+            tube,
+            arrival,
+        })
+    }
+
+    /// The share of the trajectory that is proven safe in the wind, in `[0, 1]`.
+    #[must_use]
+    pub fn proven_share(&self) -> f64 {
+        let count = |sections: usize| f64::from(u32::try_from(sections).unwrap_or(u32::MAX));
+        let proven = self.tube.iter().filter(|section| section.proven_safe);
+
+        count(proven.count()) / count(self.tube.len())
+    }
+}
+
 /// A drone on its way through a random course.
 #[derive(Debug, Clone)]
 pub struct Flight {
@@ -69,6 +106,10 @@ pub struct Flight {
     pub futures: Vec<Future>,
     /// Where the plan of the last control period leads.
     pub planned: Vec<Vec2>,
+    /// The hypothetical optimum from the start of the last control period on.
+    pub optimum: Option<Optimum>,
+    /// When the optimum from the very start would have passed the gate.
+    pub best_arrival: Option<f64>,
     /// Every position so far, one per control period. Never empty.
     pub trail: Vec<Vec2>,
     /// Plans the controls.
@@ -82,14 +123,18 @@ impl Flight {
     #[must_use]
     pub fn new(seed: u64) -> Self {
         let mut rng = SplitMix64::new(seed);
+        let world = World::random(&mut rng);
+        let optimum = Optimum::find(&world, Drone::START, 0.0);
 
         Self {
-            world: World::random(&mut rng),
+            world,
             drone: Drone::START,
             time: 0.0,
             outcome: Outcome::Flying,
             futures: Vec::new(),
             planned: Vec::new(),
+            best_arrival: optimum.as_ref().map(|optimum| optimum.arrival),
+            optimum,
             trail: vec![Drone::START.position],
             planner: Mppi::new(Config {
                 steps: 40,
@@ -97,7 +142,7 @@ impl Flight {
                 lambda: 8.0,
                 sigma: 4.0,
                 smoothness: 0.8,
-                limit: 7.0,
+                limit: ACCELERATION_LIMIT,
             }),
             rng,
         }
@@ -109,6 +154,7 @@ impl Flight {
             return;
         }
 
+        self.optimum = Optimum::find(&self.world, self.drone, self.time);
         let control = self.plan();
         self.drone = self.drone.step(control, DT);
         self.time += DT;
@@ -225,6 +271,25 @@ mod tests {
             let flight = fly(seed);
 
             assert_eq!(flight.outcome, Outcome::Passed, "seed {seed}");
+        }
+    }
+
+    #[test]
+    fn optimum_stays_flyable_at_every_replan() {
+        for seed in 0..2 {
+            let mut flight = Flight::new(seed);
+
+            while flight.outcome == Outcome::Flying {
+                let start = flight.time;
+                flight.step();
+
+                let optimum = flight.optimum.as_ref().expect("the gate is in reach");
+                let mut time = start;
+                for state in &optimum.trajectory[1..] {
+                    time += DT;
+                    assert!(flight.world.clearance(state.position, time) > 0.0);
+                }
+            }
         }
     }
 

@@ -3,11 +3,14 @@
 mod futures;
 mod hud;
 mod mesh;
+mod optimum;
+mod projection;
 mod scene;
 
 use game_toolkit::prelude::*;
 
 use crate::flight::{DT, Flight, Outcome};
+use crate::view::projection::Projection;
 use crate::view::scene::Scene;
 use crate::world::{Drone, Vec2};
 
@@ -17,6 +20,11 @@ const BACKGROUND: Color = Color::hex(0x0b_2a5c);
 const CYAN: Color = Color::hex(0x35_d0ff);
 /// Pillars and crashing futures.
 const ORANGE: Color = Color::hex(0xff_8a2b);
+
+/// The hypothetical optimum and the parts of it that are proven safe.
+const LIME: Color = Color::hex(0x9d_ff5a);
+/// The parts of the optimum that could not be proven safe.
+const MAGENTA: Color = Color::hex(0xff_3fc8);
 
 /// The moment to draw, between the last two control periods.
 #[derive(Debug, Clone, Copy)]
@@ -74,13 +82,14 @@ impl View {
         let moment = Moment::new(flight, alpha);
         // The toolkit uploads the 3D camera at the start of a frame, so moving it here takes
         // effect in the next one. The overlay has to use the camera this frame's meshes get.
-        let projection = futures::Projection::new(gfx);
+        let projection = Projection::new(gfx);
         scene::follow(&mut gfx.camera3d, moment.drone);
         let (width, height) = gfx.size();
 
         let mut painter = frame.painter(gfx);
         painter.clear(BACKGROUND);
         self.scene.draw(&mut painter, &flight.world, moment);
+        optimum::draw(&mut painter, &projection, flight);
         futures::draw(&mut painter, &projection, flight, moment);
         hud::draw(
             &mut painter,

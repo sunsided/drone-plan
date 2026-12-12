@@ -8,10 +8,11 @@ only in its head).
 |---|---|
 | ![A whole flight, from the start to the closing gate](docs/flight.gif) | ![The fan of simulated futures between two pillars](docs/screenshot.png) |
 
-The idea comes from a reel by robotsimplified on Instagram. It is written in Rust on top of two of my crates:
-[game-toolkit](https://github.com/sunsided/game-toolkit) opens the window and draws the
-scene, and [evolutionary-planning](https://github.com/sunsided/evolutionary-planning)
-supplies the objective trait and the random sampling.
+The idea comes from a reel by robotsimplified on Instagram. It is written in
+Rust on top of a few of my crates: [game-toolkit](https://github.com/sunsided/game-toolkit)
+draws the scene, [evolutionary-planning](https://github.com/sunsided/evolutionary-planning)
+supplies the random sampling, [heuristic-search](https://github.com/sunsided/heuristic-search)
+the A* and [polyzonotope](https://github.com/sunsided/polyzonotope) the sets.
 
 ## Running
 
@@ -27,6 +28,8 @@ Space starts a new course, Esc quits.
 - **Orange lines** are futures that end in a pillar, a side wall or the gate.
 - **The white line** is the plan the drone settled on; it flies the first step of it and then
   plans again.
+- **The lime band** is the hypothetical optimum, turning magenta where it couldn't be proven
+  safe. It often leads straight through a pillar, since that pillar will have moved by then.
 
 Only every fourth future is drawn, to keep the picture readable.
 
@@ -55,6 +58,26 @@ Each future is checked against where the pillars and the gate *will be* at that 
 where they are now. The drone is cheating a little here: it knows the exact motion of every
 obstacle, where a real one would have to estimate it.
 
+## The hypothetical optimum
+
+How good is the result? To find out, an A* search plans the fastest way from the drone
+through the gate, again at every step, with the same dynamics and the same crash test. It
+doesn't steer anything, and in real life it couldn't: it looks through the whole course and
+into the future, where the planner above only sees the next 2.7 seconds. The search picks from
+full, no or reverse thrust on each axis and treats nearly identical states as one, so it is an
+optimum up to that resolution.
+
+On the courses I tried, the optimum is to fly at full throttle all the way, which takes 8.5
+seconds. The actual drone needs about 9.
+
+The fastest way also tends to scrape past the pillars, so the next question is whether it would
+survive a bit of wind. The band is the set of all places the drone can end up in if it flies
+that path blindly while the wind pushes it by up to 0.1 m/s² on each axis. Both the drone and
+the pillars are polynomial zonotopes here, i.e. sets that keep track of how they depend on
+time, so they are compared at the same instant and over the whole step rather than only at its
+end. Lime means that no wind within that bound can cause a crash there (up to floating-point
+rounding); magenta only means that there is no proof.
+
 ## Where to look
 
 | File | |
@@ -62,7 +85,10 @@ obstacle, where a real one would have to estimate it.
 | [`src/mppi.rs`](src/mppi.rs) | The planner, which knows nothing about drones |
 | [`src/world.rs`](src/world.rs) | The course and the flight dynamics |
 | [`src/flight.rs`](src/flight.rs) | The loop of planning and flying, and the cost function |
+| [`src/optimum.rs`](src/optimum.rs) | The A* search for the hypothetical optimum |
+| [`src/tube.rs`](src/tube.rs) | The safety check with polynomial zonotopes |
 | [`src/view.rs`](src/view.rs) | The 3D scene, the futures and the HUD |
 
 `cargo test` flies ten courses without a window and expects the drone to pass the gate on
-every one of them.
+every one of them. It also sends the optimum through random wind and fails if a crash happens
+where the band was lime.

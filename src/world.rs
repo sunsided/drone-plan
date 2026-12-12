@@ -27,8 +27,10 @@ pub const GATE_SHUT_TIME: f64 = 12.5;
 pub const PILLAR_RADIUS: f64 = 1.3;
 /// The radius of the drone's collision disc, rotors included.
 pub const DRONE_RADIUS: f64 = 0.4;
+/// The strongest acceleration the drone can command along each axis.
+pub const ACCELERATION_LIMIT: f64 = 7.0;
 /// Aerodynamic drag: the deceleration per unit of speed.
-const DRAG: f64 = 1.2;
+pub const DRAG: f64 = 1.2;
 /// The spacing of the pillar rows along the corridor.
 const ROW_SPACING: f64 = 6.0;
 /// The number of pillar rows.
@@ -86,6 +88,18 @@ pub struct Pillar {
 }
 
 impl Pillar {
+    /// A pillar that does not move.
+    #[cfg(test)]
+    pub fn standing([x, y]: Vec2) -> Self {
+        Self {
+            y,
+            center: x,
+            amplitude: 0.0,
+            frequency: 0.0,
+            phase: 0.0,
+        }
+    }
+
     /// Where the center of the pillar is at `time`.
     #[must_use]
     pub fn position(&self, time: f64) -> Vec2 {
@@ -93,6 +107,35 @@ impl Pillar {
 
         [self.center + offset, self.y]
     }
+
+    /// The motion within `half_width` seconds of `time`, as a polynomial.
+    #[must_use]
+    pub fn motion_around(&self, time: f64, half_width: f64) -> Sweep {
+        let (sin, cos) = (self.frequency * time + self.phase).sin_cos();
+        let angle = self.frequency * half_width;
+
+        Sweep {
+            position: self.position(time),
+            linear: self.amplitude * angle * cos,
+            quadratic: -self.amplitude * angle * angle * sin / 2.0,
+            remainder: self.amplitude * angle.powi(3) / 6.0,
+        }
+    }
+}
+
+/// The lateral motion of a pillar during a short interval, as its second-order Taylor polynomial
+/// in the normalized time `τ` in `[-1, 1]`: `x(τ) = position + linear τ + quadratic τ²`, off by
+/// at most `remainder`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Sweep {
+    /// The position in the middle of the interval.
+    pub position: Vec2,
+    /// The coefficient of `τ`.
+    pub linear: f64,
+    /// The coefficient of `τ²`.
+    pub quadratic: f64,
+    /// The bound on the error (Lagrange remainder).
+    pub remainder: f64,
 }
 
 /// The obstacle course: moving pillars in front of the closing gate.
