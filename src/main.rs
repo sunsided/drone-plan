@@ -1,8 +1,9 @@
 //! A drone weaves through moving pillars and slips through a gate before it shuts.
 //!
 //! Fifteen times a second the drone simulates 1,000 futures and steers by their
-//! cost-weighted average (MPPI, see [`mppi`]). [`world`] holds the course and the dynamics,
-//! [`flight`] closes the loop between planning and flying, and [`view`] draws it.
+//! cost-weighted average (MPPI, see [`evolutionary_planning::mppi`]). [`world`] holds the
+//! course and the dynamics, [`flight`] closes the loop between planning and flying, and
+//! [`view`] draws it.
 //!
 //! For comparison, [`optimum`] finds the fastest way for a drone that knows the future, and
 //! [`tube`] proves which parts of it would be safe in the wind. Neither of them steers.
@@ -10,7 +11,6 @@
 #![forbid(unsafe_code)]
 
 mod flight;
-mod mppi;
 mod optimum;
 mod tube;
 mod view;

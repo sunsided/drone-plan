@@ -57,7 +57,7 @@ fn comparison(flight: &Flight) -> String {
         ),
         (Outcome::Flying, None, _) => "Hypothetical optimum: none found".into(),
         (_, _, Some(best)) => format!(
-            "Flown in {:.1} s, hypothetical optimum {best:.1} s",
+            "Flown in {:.2} s, hypothetical optimum {best:.2} s",
             flight.time
         ),
         (_, _, None) => String::new(),

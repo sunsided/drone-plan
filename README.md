@@ -8,10 +8,10 @@ only in its head).
 |---|---|
 | ![A whole flight, from the start to the closing gate](docs/flight.gif) | ![The fan of simulated futures between two pillars](docs/screenshot.png) |
 
-The idea comes from a reel by robotsimplified on Instagram. It is written in
-Rust on top of a few of my crates: [game-toolkit](https://github.com/sunsided/game-toolkit)
+The idea comes from a reel by robotsimplified on Instagram. It is written in Rust on top of a
+few of my crates: [game-toolkit](https://github.com/sunsided/game-toolkit)
 draws the scene, [evolutionary-planning](https://github.com/sunsided/evolutionary-planning)
-supplies the random sampling, [heuristic-search](https://github.com/sunsided/heuristic-search)
+supplies the planner, [heuristic-search](https://github.com/sunsided/heuristic-search)
 the A* and [polyzonotope](https://github.com/sunsided/polyzonotope) the sets.
 
 ## Running
@@ -36,10 +36,10 @@ Only every fourth future is drawn, to keep the picture readable.
 ## How it works
 
 The planner is called Model Predictive Path Integral control, or MPPI (Williams et al., 2017).
-There is no search tree and no graph, only a current plan of 40 accelerations that covers the
-next 2.7 seconds. Fifteen times a second, the drone
+There is no search tree and no graph, only a current plan of 40 steps that covers the next 2.7
+seconds. Fifteen times a second, the drone
 
-1. adds smooth random noise to the plan, 1,000 times over,
+1. adds random noise to the plan, 1,000 times over,
 2. simulates every one of these variations and sums up its cost: the distance left to the gate
    at each step, a surcharge for getting uncomfortably close to something, and a large penalty
    for a crash,
@@ -52,7 +52,12 @@ plan += sum(w * noise)
 ```
 
 A crashed future ends up with a weight of practically zero, so the average is made of the
-flights that went well. The temperature λ decides how picky that average is.
+flights that went well. The temperature λ decides how picky that average is. (There is also a
+small price on the control effort, which I left out of the formula.)
+
+The noise is independent in every step, so most of it cancels itself out and the drone would
+hardly explore anything. The plan therefore doesn't contain the accelerations themselves but
+the input of a low-pass filter that produces them, which turns the jitter into proper swerves.
 
 Each future is checked against where the pillars and the gate *will be* at that moment, not
 where they are now. The drone is cheating a little here: it knows the exact motion of every
@@ -68,7 +73,8 @@ full, no or reverse thrust on each axis and treats nearly identical states as on
 optimum up to that resolution.
 
 On the courses I tried, the optimum is to fly at full throttle all the way, which takes 8.5
-seconds. The actual drone needs about 9.
+seconds. The actual drone is less than a tenth of a second slower on average, despite its
+short sight.
 
 The fastest way also tends to scrape past the pillars, so the next question is whether it would
 survive a bit of wind. The band is the set of all places the drone can end up in if it flies
@@ -82,7 +88,6 @@ rounding); magenta only means that there is no proof.
 
 | File | |
 |---|---|
-| [`src/mppi.rs`](src/mppi.rs) | The planner, which knows nothing about drones |
 | [`src/world.rs`](src/world.rs) | The course and the flight dynamics |
 | [`src/flight.rs`](src/flight.rs) | The loop of planning and flying, and the cost function |
 | [`src/optimum.rs`](src/optimum.rs) | The A* search for the hypothetical optimum |

@@ -3,7 +3,7 @@
 //!
 //! A real drone could not plan this, since it would have to see through the whole course and
 //! into the future. It only serves as a yardstick for the planner that steers
-//! ([`mppi`](crate::mppi)), which looks less than three seconds ahead.
+//! ([`flight`](crate::flight)), which looks less than three seconds ahead.
 //!
 //! The search is A* over the drone's position, velocity and time, with the same dynamics and
 //! crash test as the real flight. It is optimal for its motion primitives: full, no or reverse
@@ -16,8 +16,9 @@ use std::hash::{Hash, Hasher};
 use heuristic_search::{Limits, Successors, a_star, heuristic_fn};
 
 use crate::flight::DT;
-use crate::mppi::Control;
-use crate::world::{ACCELERATION_LIMIT, DRONE_RADIUS, Drone, GATE_Y, World, gate_half_gap};
+use crate::world::{
+    ACCELERATION_LIMIT, Control, DRONE_RADIUS, Drone, GATE_Y, World, gate_half_gap,
+};
 
 /// The number of control periods each motion primitive is held for.
 const HOLD: u32 = 3;

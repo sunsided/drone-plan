@@ -9,17 +9,24 @@
 //! ```
 
 use evolutionary_planning::SplitMix64;
+use evolutionary_planning::mppi::{Config, Mppi};
 
-use crate::mppi::{Config, Control, Mppi};
 use crate::optimum::fastest_trajectory;
 use crate::tube::{self, Section};
-use crate::world::{ACCELERATION_LIMIT, Drone, GATE_SHUT_TIME, GATE_Y, Vec2, World, distance};
+use crate::world::{
+    ACCELERATION_LIMIT, Control, Drone, GATE_SHUT_TIME, GATE_Y, Vec2, World, distance,
+};
 
 /// The control period in seconds, which is also the integration step. 1,000 futures at 15 Hz
 /// are 15,000 simulated flights per second.
 pub const DT: f64 = 1.0 / 15.0;
 /// The number of futures simulated per control period.
 const FUTURES: usize = 1000;
+/// How much of the acceleration carries over to the next control period, in `[0, 1)`.
+///
+/// The planner's noise is independent in every period and would mostly cancel itself out.
+/// Feeding it through this filter turns it into swerves that last long enough to lead somewhere.
+const CARRY_OVER: f64 = 0.8;
 /// The point the drone is drawn to, a little behind the gate.
 const TARGET: Vec2 = [0.0, GATE_Y + 2.0];
 /// The cost of a crash, far above what any detour costs.
@@ -112,8 +119,10 @@ pub struct Flight {
     pub best_arrival: Option<f64>,
     /// Every position so far, one per control period. Never empty.
     pub trail: Vec<Vec2>,
-    /// Plans the controls.
+    /// Plans the inputs that [`accelerations`] turns into controls.
     planner: Mppi,
+    /// The control flown in the last control period.
+    control: Control,
     /// Feeds the planner's noise.
     rng: SplitMix64,
 }
@@ -140,10 +149,14 @@ impl Flight {
                 steps: 40,
                 samples: FUTURES,
                 lambda: 8.0,
-                sigma: 4.0,
-                smoothness: 0.8,
-                limit: ACCELERATION_LIMIT,
+                sigma: vec![3.0; 2],
+                // Found by trial: at 1, the drone often stalls in front of the open gate, and
+                // small values price the throttle itself and slow it down.
+                persistence: 0.9,
+                exploration: 0.0,
+                ..Config::default()
             }),
+            control: [0.0; 2],
             rng,
         }
     }
@@ -155,8 +168,8 @@ impl Flight {
         }
 
         self.optimum = Optimum::find(&self.world, self.drone, self.time);
-        let control = self.plan();
-        self.drone = self.drone.step(control, DT);
+        self.control = self.plan();
+        self.drone = self.drone.step(self.control, DT);
         self.time += DT;
         self.trail.push(self.drone.position);
         self.outcome = self.judge();
@@ -171,20 +184,22 @@ impl Flight {
     /// Replans from the current state and returns the control to fly now.
     fn plan(&mut self) -> Control {
         let (world, drone, time) = (&self.world, self.drone, self.time);
+        let previous = self.control;
         let futures = &mut self.futures;
         futures.clear();
 
-        let mut objective = |controls: &[Control]| {
-            let future = simulate(world, drone, time, controls);
+        let mut objective = |inputs: &Vec<f64>| {
+            let future = simulate(world, drone, time, &accelerations(previous, inputs));
             let cost = future.cost;
             futures.push(future);
 
             cost
         };
         let plan = self.planner.replan(&mut objective, &mut self.rng);
-        self.planned = simulate(world, drone, time, plan).path;
+        let controls = accelerations(previous, &plan.controls);
+        self.planned = simulate(world, drone, time, &controls).path;
 
-        plan[0]
+        controls[0]
     }
 
     /// The outcome after the latest move.
@@ -199,6 +214,24 @@ impl Flight {
             Outcome::Flying
         }
     }
+}
+
+/// The controls that follow `previous` for the planner's `inputs`, two per control period: a
+/// low-pass filter (see [`CARRY_OVER`]) within the limits of the drone.
+fn accelerations(previous: Control, inputs: &[f64]) -> Vec<Control> {
+    let (inputs, _) = inputs.as_chunks::<2>();
+
+    inputs
+        .iter()
+        .scan(previous, |control, input| {
+            *control = std::array::from_fn(|axis| {
+                (CARRY_OVER * control[axis] + input[axis])
+                    .clamp(-ACCELERATION_LIMIT, ACCELERATION_LIMIT)
+            });
+
+            Some(*control)
+        })
+        .collect()
 }
 
 /// Flies `controls` from `drone` at `time`, with every obstacle where it will be by then.

@@ -8,10 +8,10 @@
 use evolutionary_planning::uniform;
 use rand_core::Rng;
 
-use crate::mppi::Control;
-
 /// A position, velocity or direction in the corridor plane: `[x, y]`.
 pub type Vec2 = [f64; 2];
+/// An acceleration command along both axes: `[x, y]`.
+pub type Control = [f64; 2];
 
 /// Half the width of the corridor.
 pub const CORRIDOR_HALF_WIDTH: f64 = 6.0;

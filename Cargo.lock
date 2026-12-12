@@ -578,9 +578,9 @@ dependencies = [
 
 [[package]]
 name = "evolutionary-planning"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "679ad963cb83b33172210ee2f5c13465580f74751cb26c8355c3412a1b324350"
+checksum = "037f93c204c9371c5c07a004705b79ee8bb68c88116de786297e0b8c83c5c448"
 dependencies = [
  "libm",
  "rand_core",

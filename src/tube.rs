@@ -187,8 +187,8 @@ mod tests {
     use evolutionary_planning::{SplitMix64, uniform};
 
     use super::*;
-    use crate::mppi::Control;
     use crate::optimum::fastest_trajectory;
+    use crate::world::Control;
 
     /// Flies `trajectory` through random wind and checks every section on the way.
     fn fly_through_wind(world: &World, trajectory: &[Drone], tube: &[Section], seed: u64) {
