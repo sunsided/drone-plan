@@ -4,6 +4,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>drone-plan</title>
+    <script>
+      // Hides WebGPU, so that the toolkit falls back to WebGL2. On laptops with two GPUs, the
+      // toolkit asks WebGPU for the fast one while the other one drives the display, and Chrome
+      // on Linux fails to pass the picture between them: the canvas stays black.
+      Object.defineProperty(Navigator.prototype, "gpu", { value: undefined });
+    </script>
     <link data-trunk rel="rust" />
     <style>
       html { background: #0a2a5c; }
@@ -15,7 +21,7 @@
   </head>
   <body>
     <!-- Behind the canvas, so it shows until the simulator draws. -->
-    <p>Loading the simulator. It needs WebGPU or WebGL2.</p>
+    <p>Loading the simulator. It needs WebGL2.</p>
     <canvas id="game" tabindex="0" role="img" aria-label="A simulated drone weaves through moving pillars and slips through a closing gate. Space or a tap starts a new course."></canvas>
   </body>
 </html>
