@@ -9,7 +9,7 @@ use game_toolkit::prelude::*;
 
 use crate::flight::{DT, Flight, Outcome};
 use crate::view::scene::Scene;
-use crate::world::Vec2;
+use crate::world::{Drone, Vec2};
 
 /// The blueprint blue behind everything.
 const BACKGROUND: Color = Color::hex(0x0b_2a5c);
@@ -60,8 +60,10 @@ pub struct View {
 }
 
 impl View {
-    /// Uploads the meshes.
+    /// Uploads the meshes and points the camera at the start.
     pub fn new(gfx: &mut Graphics) -> Self {
+        scene::follow(&mut gfx.camera3d, Drone::START.position);
+
         Self {
             scene: Scene::new(gfx),
         }
@@ -70,8 +72,10 @@ impl View {
     /// Draws `flight` at the fraction `alpha` of its last control period.
     pub fn draw(&self, gfx: &mut Graphics, frame: &mut Frame, flight: &Flight, alpha: f64) {
         let moment = Moment::new(flight, alpha);
-        scene::follow(&mut gfx.camera3d, moment.drone);
+        // The toolkit uploads the 3D camera at the start of a frame, so moving it here takes
+        // effect in the next one. The overlay has to use the camera this frame's meshes get.
         let projection = futures::Projection::new(gfx);
+        scene::follow(&mut gfx.camera3d, moment.drone);
         let (width, height) = gfx.size();
 
         let mut painter = frame.painter(gfx);
