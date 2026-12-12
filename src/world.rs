@@ -178,15 +178,17 @@ impl World {
     #[must_use]
     pub fn clearance(&self, position: Vec2, time: f64) -> f64 {
         let sides = CORRIDOR_HALF_WIDTH - position[0].abs();
-        let pillars = self
-            .pillars
-            .iter()
-            .map(|pillar| distance(position, pillar.position(time)) - PILLAR_RADIUS);
+        let walls = sides.min(gate_distance(position, time));
+        let nearest = self.pillars.iter().fold(walls, |nearest, pillar| {
+            // The planners spend most of their time here, and most pillars are rows away.
+            if (position[1] - pillar.y).abs() - PILLAR_RADIUS >= nearest {
+                return nearest;
+            }
 
-        pillars
-            .fold(sides, f64::min)
-            .min(gate_distance(position, time))
-            - DRONE_RADIUS
+            nearest.min(distance(position, pillar.position(time)) - PILLAR_RADIUS)
+        });
+
+        nearest - DRONE_RADIUS
     }
 }
 
