@@ -516,7 +516,6 @@ dependencies = [
  "heuristic-search",
  "nalgebra",
  "polyzonotope",
- "rand_core",
 ]
 
 [[package]]

@@ -6,12 +6,16 @@
     <title>drone-plan</title>
     <link data-trunk rel="rust" />
     <style>
-      html, body { margin: 0; height: 100%; background: #0a2a5c; overflow: hidden; }
+      html { background: #0a2a5c; }
+      html, body { margin: 0; height: 100%; overflow: hidden; }
+      p { position: fixed; inset: 0; z-index: -1; display: grid; place-content: center; margin: 2em; color: #f0f6ff; font: 1.1em sans-serif; text-align: center; }
       /* touch-action: none hands taps to the simulator instead of zooming the page. */
       canvas { display: block; width: 100vw; height: 100dvh; outline: none; touch-action: none; }
     </style>
   </head>
   <body>
-    <canvas id="game" tabindex="0"></canvas>
+    <!-- Behind the canvas, so it shows until the simulator draws. -->
+    <p>Loading the simulator. It needs WebGPU or WebGL2.</p>
+    <canvas id="game" tabindex="0" role="img" aria-label="A simulated drone weaves through moving pillars and slips through a closing gate. Space or a tap starts a new course."></canvas>
   </body>
 </html>

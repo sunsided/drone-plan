@@ -5,8 +5,7 @@
 //! moves has a closed-form position at any time, so the planner can look into the future with
 //! the same code that decides the real flight.
 
-use evolutionary_planning::uniform;
-use rand_core::Rng;
+use evolutionary_planning::{SplitMix64, uniform};
 
 /// A position, velocity or direction in the corridor plane: `[x, y]`.
 pub type Vec2 = [f64; 2];
@@ -149,7 +148,7 @@ impl World {
     /// A random course: rows of two pillars alternate with single ones that sweep most of the
     /// corridor.
     #[must_use]
-    pub fn random<R: Rng + ?Sized>(rng: &mut R) -> Self {
+    pub fn random(rng: &mut SplitMix64) -> Self {
         let mut pillars = Vec::new();
 
         for row in 1..=ROWS {

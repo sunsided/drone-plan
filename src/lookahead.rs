@@ -11,7 +11,7 @@ mod sliced;
 #[cfg(not(target_arch = "wasm32"))]
 pub use background::Lookahead;
 #[cfg(target_arch = "wasm32")]
-pub use sliced::{Lookahead, SLICES};
+pub use sliced::Lookahead;
 
 #[cfg(test)]
 mod tests {

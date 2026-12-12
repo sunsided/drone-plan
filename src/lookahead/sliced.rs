@@ -4,9 +4,10 @@ use crate::flight::{FUTURES, Flight, Outcome};
 
 /// How many frames share the work of a control period: one finds the optimum, the others
 /// simulate the futures. A 60 Hz screen shows four frames in that time.
-pub const SLICES: u32 = 3;
+const SLICES: usize = 3;
 /// How many futures to simulate per frame.
-const FUTURES_PER_SLICE: usize = FUTURES.div_ceil(SLICES as usize - 1);
+const FUTURES_PER_SLICE: usize = FUTURES.div_ceil(SLICES - 1);
+
 /// The control periods of a flight, with the next one in the making.
 #[derive(Debug)]
 pub struct Lookahead {

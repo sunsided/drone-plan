@@ -39,10 +39,12 @@ struct Simulator {
 
 impl Game for Simulator {
     fn init(ctx: &mut Context) -> Result<Self> {
+        let mut upcoming = Lookahead::new(0);
+
         Ok(Self {
             seed: 0,
-            flight: Flight::new(0),
-            upcoming: Lookahead::new(0),
+            flight: upcoming.next().expect("every flight has a start"),
+            upcoming,
             view: View::new(&mut ctx.gfx),
         })
     }
@@ -53,7 +55,9 @@ impl Game for Simulator {
             ctx.quit();
         }
 
-        let tapped = ctx.input.any_touch_pressed() || ctx.input.mouse_pressed(MouseButton::Left);
+        // On the desktop, a click may just be meant to focus the window.
+        let clicked = cfg!(target_arch = "wasm32") && ctx.input.mouse_pressed(MouseButton::Left);
+        let tapped = clicked || ctx.input.any_touch_pressed();
         if tapped || ctx.input.key_pressed(Key::Space) {
             self.seed += 1;
             self.upcoming = Lookahead::new(self.seed);
@@ -84,10 +88,11 @@ fn main() -> Result<()> {
         width: 720,
         height: 1000,
         fixed_timestep: Some(Duration::from_secs_f64(flight::DT)),
-        // Leaves a control period no fewer frames than planning has slices. Slow devices thus
-        // fly in slow motion, where catching up would pile all slices onto a single frame.
+        // Slow devices fly in slow motion, where catching up would pile all slices of the
+        // planning onto a single frame. Half a control period still lets phones that save power
+        // at 30 frames per second fly in real time.
         #[cfg(target_arch = "wasm32")]
-        max_frame_time: Duration::from_secs_f64(flight::DT / f64::from(lookahead::SLICES)),
+        max_frame_time: Duration::from_secs_f64(flight::DT / 2.0),
         depth_format: Some(wgpu::TextureFormat::Depth32Float),
         msaa_samples: 4,
         canvas_id: Some("game".into()),

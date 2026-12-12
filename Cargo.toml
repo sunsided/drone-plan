@@ -5,6 +5,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.95"
 authors = ["Markus Mayer"]
+license = "EUPL-1.2"
 publish = false
 
 [dependencies]
@@ -14,8 +15,6 @@ game-toolkit = { version = "0.14", default-features = false }
 heuristic-search = "0.4"
 nalgebra = { version = "0.35", default-features = false, features = ["alloc"] }
 polyzonotope = "0.5"
-# The generator trait `evolutionary-planning` is generic over.
-rand_core = { version = "0.10.1", default-features = false }
 
 # On the web, the toolkit logs to the browser console.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
