@@ -26,6 +26,14 @@ const LIME: Color = Color::hex(0x9d_ff5a);
 /// The parts of the optimum that could not be proven safe.
 const MAGENTA: Color = Color::hex(0xff_3fc8);
 
+/// The screen size in pixels that text and lines are dimensioned for.
+const DESIGN_SIZE: [f32; 2] = [720.0, 1000.0];
+
+/// How much larger than designed to draw text and lines so they suit a screen of this size.
+fn scale([width, height]: [f32; 2]) -> f32 {
+    (width / DESIGN_SIZE[0]).min(height / DESIGN_SIZE[1])
+}
+
 /// The moment to draw, between the last two control periods.
 #[derive(Debug, Clone, Copy)]
 struct Moment {
@@ -70,6 +78,7 @@ pub struct View {
 impl View {
     /// Uploads the meshes and points the camera at the start.
     pub fn new(gfx: &mut Graphics) -> Self {
+        gfx.camera3d.design_aspect = Some(DESIGN_SIZE[0] / DESIGN_SIZE[1]);
         scene::follow(&mut gfx.camera3d, Drone::START.position);
 
         Self {
@@ -84,19 +93,13 @@ impl View {
         // effect in the next one. The overlay has to use the camera this frame's meshes get.
         let projection = Projection::new(gfx);
         scene::follow(&mut gfx.camera3d, moment.drone);
-        let (width, height) = gfx.size();
 
         let mut painter = frame.painter(gfx);
         painter.clear(BACKGROUND);
         self.scene.draw(&mut painter, &flight.world, moment);
         optimum::draw(&mut painter, &projection, flight);
         futures::draw(&mut painter, &projection, flight, moment);
-        hud::draw(
-            &mut painter,
-            [to_f32(width), to_f32(height)],
-            flight,
-            moment,
-        );
+        hud::draw(&mut painter, projection.size, flight, moment);
     }
 }
 

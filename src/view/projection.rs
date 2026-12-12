@@ -2,7 +2,7 @@
 
 use game_toolkit::prelude::*;
 
-use crate::view::{scene, to_f32};
+use crate::view::{scale, scene, to_f32};
 use crate::world::Vec2;
 
 /// Everything here is drawn over the 3D scene and under the HUD.
@@ -14,7 +14,7 @@ pub struct Projection {
     /// The 3D camera's view-projection matrix.
     matrix: Mat4,
     /// The size of the screen in pixels.
-    size: [f32; 2],
+    pub size: [f32; 2],
 }
 
 impl Projection {
@@ -49,7 +49,8 @@ impl Projection {
     }
 }
 
-/// Draws the connected line through `path`, adding its light to what is behind it.
+/// Draws the connected line through `path`, adding its light to what is behind it. The
+/// `thickness` is in design pixels, see [`scale`].
 pub fn polyline(
     painter: &mut Painter<'_>,
     projection: &Projection,
@@ -57,6 +58,8 @@ pub fn polyline(
     thickness: f32,
     color: Color,
 ) {
+    let thickness = thickness * scale(projection.size);
+
     for segment in path.windows(2) {
         let ends = projection
             .project(segment[0])

@@ -22,6 +22,17 @@ cargo run --release
 
 Space starts a new course, Esc quits.
 
+It also runs [in the browser](https://sunsided.github.io/drone-plan/), on phones as well, where
+a tap starts a new course. To build that yourself with [Trunk](https://trunkrs.dev):
+
+```sh
+rustup target add wasm32-unknown-unknown
+trunk serve --release
+```
+
+There are no threads there, so the planning is spread over several frames instead. On slow
+devices the drone flies in slow motion.
+
 ## What you're looking at
 
 - **Cyan lines** are simulated futures that stay clear of everything.
@@ -90,6 +101,7 @@ rounding); magenta only means that there is no proof.
 |---|---|
 | [`src/world.rs`](src/world.rs) | The course and the flight dynamics |
 | [`src/flight.rs`](src/flight.rs) | The loop of planning and flying, and the cost function |
+| [`src/lookahead.rs`](src/lookahead.rs) | Planning in the background, or in slices on the web |
 | [`src/optimum.rs`](src/optimum.rs) | The A* search for the hypothetical optimum |
 | [`src/tube.rs`](src/tube.rs) | The safety check with polynomial zonotopes |
 | [`src/view.rs`](src/view.rs) | The 3D scene, the futures and the HUD |

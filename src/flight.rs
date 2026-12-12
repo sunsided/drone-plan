@@ -21,7 +21,7 @@ use crate::world::{
 /// are 15,000 simulated flights per second.
 pub const DT: f64 = 1.0 / 15.0;
 /// The number of futures simulated per control period.
-const FUTURES: usize = 1000;
+pub const FUTURES: usize = 1000;
 /// How much of the acceleration carries over to the next control period, in `[0, 1)`.
 ///
 /// The planner's noise is independent in every period and would mostly cancel itself out.
@@ -121,6 +121,8 @@ pub struct Flight {
     pub trail: Vec<Vec2>,
     /// Plans the inputs that [`accelerations`] turns into controls.
     planner: Mppi,
+    /// The planner's inputs to try out in the current control period, empty between two.
+    candidates: Vec<Vec<f64>>,
     /// The control flown in the last control period.
     control: Control,
     /// Feeds the planner's noise.
@@ -156,23 +158,38 @@ impl Flight {
                 exploration: 0.0,
                 ..Config::default()
             }),
+            candidates: Vec::new(),
             control: [0.0; 2],
             rng,
         }
     }
 
     /// Plans and flies one control period. Does nothing once the flight is over.
+    #[cfg(any(not(target_arch = "wasm32"), test))]
     pub fn step(&mut self) {
-        if self.outcome != Outcome::Flying {
-            return;
+        while self.outcome == Outcome::Flying && !self.advance(FUTURES) {}
+    }
+
+    /// Does the next part of a control period's work, and returns whether that completed it: the
+    /// first part finds the optimum, each further one simulates up to `count` futures, and the
+    /// last of them also moves the drone. Must not be called once the flight is over.
+    pub fn advance(&mut self, count: usize) -> bool {
+        if self.candidates.is_empty() {
+            self.optimum = Optimum::find(&self.world, self.drone, self.time);
+            self.candidates = self.planner.ask(&mut self.rng).to_vec();
+            self.futures.clear();
+
+            return false;
         }
 
-        self.optimum = Optimum::find(&self.world, self.drone, self.time);
-        self.control = self.plan();
-        self.drone = self.drone.step(self.control, DT);
-        self.time += DT;
-        self.trail.push(self.drone.position);
-        self.outcome = self.judge();
+        self.simulate_futures(count);
+        if self.futures.len() < self.candidates.len() {
+            return false;
+        }
+
+        self.fly();
+
+        true
     }
 
     /// The number of futures of the last control period that crash.
@@ -181,25 +198,30 @@ impl Flight {
         self.futures.iter().filter(|future| future.crashes).count()
     }
 
-    /// Replans from the current state and returns the control to fly now.
-    fn plan(&mut self) -> Control {
-        let (world, drone, time) = (&self.world, self.drone, self.time);
-        let previous = self.control;
-        let futures = &mut self.futures;
-        futures.clear();
+    /// Simulates the next `count` candidates that have no future yet.
+    fn simulate_futures(&mut self, count: usize) {
+        for inputs in self.candidates.iter().skip(self.futures.len()).take(count) {
+            let controls = accelerations(self.control, inputs);
 
-        let mut objective = |inputs: &Vec<f64>| {
-            let future = simulate(world, drone, time, &accelerations(previous, inputs));
-            let cost = future.cost;
-            futures.push(future);
+            self.futures
+                .push(simulate(&self.world, self.drone, self.time, &controls));
+        }
+    }
 
-            cost
-        };
-        let plan = self.planner.replan(&mut objective, &mut self.rng);
-        let controls = accelerations(previous, &plan.controls);
-        self.planned = simulate(world, drone, time, &controls).path;
+    /// Updates the plan from the simulated futures and flies its first control.
+    fn fly(&mut self) {
+        let costs: Vec<f64> = self.futures.iter().map(|future| future.cost).collect();
+        let plan = self.planner.tell(&costs);
+        self.planner.advance();
+        self.candidates.clear();
 
-        controls[0]
+        let controls = accelerations(self.control, &plan.controls);
+        self.planned = simulate(&self.world, self.drone, self.time, &controls).path;
+        self.control = controls[0];
+        self.drone = self.drone.step(self.control, DT);
+        self.time += DT;
+        self.trail.push(self.drone.position);
+        self.outcome = self.judge();
     }
 
     /// The outcome after the latest move.

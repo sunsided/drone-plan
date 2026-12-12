@@ -201,7 +201,16 @@ pub fn gate_half_gap(time: f64) -> f64 {
 /// The distance between two points.
 #[must_use]
 pub fn distance(a: Vec2, b: Vec2) -> f64 {
-    (a[0] - b[0]).hypot(a[1] - b[1])
+    length(a[0] - b[0], a[1] - b[1])
+}
+
+/// The length of the vector `(x, y)`.
+///
+/// `f64::hypot` guards against overflow in software on the web, which took up most of the
+/// planning time there. The corridor is far too short to need that.
+#[expect(clippy::imprecise_flops, reason = "`hypot` is too slow on the web")]
+fn length(x: f64, y: f64) -> f64 {
+    (x * x + y * y).sqrt()
 }
 
 /// The distance from `position` to the nearer gate wall at `time`; zero inside a wall.
@@ -209,7 +218,7 @@ fn gate_distance(position: Vec2, time: f64) -> f64 {
     let beside = (gate_half_gap(time) - position[0].abs()).max(0.0);
     let before = ((position[1] - GATE_Y).abs() - GATE_HALF_DEPTH).max(0.0);
 
-    beside.hypot(before)
+    length(beside, before)
 }
 
 #[cfg(test)]
