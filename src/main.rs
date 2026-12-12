@@ -93,6 +93,10 @@ fn main() -> Result<()> {
         // at 30 frames per second fly in real time.
         #[cfg(target_arch = "wasm32")]
         max_frame_time: Duration::from_secs_f64(flight::DT / 2.0),
+        // WebGL2 rather than WebGPU: on laptops with two GPUs, Chrome on Linux fails to show what
+        // the fast one drew, and the canvas stays black.
+        #[cfg(target_arch = "wasm32")]
+        backends: wgpu::Backends::GL,
         depth_format: Some(wgpu::TextureFormat::Depth32Float),
         msaa_samples: 4,
         canvas_id: Some("game".into()),

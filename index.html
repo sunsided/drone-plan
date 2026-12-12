@@ -4,12 +4,6 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>drone-plan</title>
-    <script>
-      // Hides WebGPU, so that the toolkit falls back to WebGL2. On laptops with two GPUs, the
-      // toolkit asks WebGPU for the fast one while the other one drives the display, and Chrome
-      // on Linux fails to pass the picture between them: the canvas stays black.
-      Object.defineProperty(Navigator.prototype, "gpu", { value: undefined });
-    </script>
     <link data-trunk rel="rust" />
     <style>
       html { background: #0a2a5c; }

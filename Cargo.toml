@@ -11,7 +11,7 @@ publish = false
 [dependencies]
 # The MPPI planner, the seeded generator and the sampling helpers.
 evolutionary-planning = "0.1.2"
-game-toolkit = { version = "0.14", default-features = false }
+game-toolkit = { version = "0.15", default-features = false }
 heuristic-search = "0.4"
 nalgebra = { version = "0.35", default-features = false, features = ["alloc"] }
 polyzonotope = "0.5"
