@@ -109,3 +109,7 @@ rounding); magenta only means that there is no proof.
 `cargo test` flies ten courses without a window and expects the drone to pass the gate on
 every one of them. It also sends the optimum through random wind and fails if a crash happens
 where the band was lime.
+
+## License
+
+[EUPL-1.2](LICENSE), like game-toolkit.
